@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tetris Acode Mobile</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Panel Atas: Skor & Next */
+        #header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: #111;
+            border-bottom: 2px solid #333;
+            height: 70px;
+        }
+        .info-box { text-align: center; }
+        .label { font-size: 10px; color: #888; text-transform: uppercase; font-weight: bold; }
+        .value { font-size: 20px; font-weight: 900; color: #ffeb3b; display: block; }
+        
+        #next-container {
+            background: #222;
+            padding: 5px;
+            border-radius: 8px;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Area Game */
+        #game-area {
+            flex-grow: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 5px;
+        }
+        canvas#tetris {
+            background: #000;
+            border: 2px solid #444;
+            height: 100%;
+            width: auto;
+            max-width: 95vw;
+            aspect-ratio: 12 / 20;
+        }
+
+        /* Overlay */
+        #overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        #overlay h2 { font-style: italic; font-size: 40px; margin: 0; }
+        #start-btn {
+            margin-top: 20px;
+            background: #4caf50;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        /* Kontrol Bawah */
+        #controls {
+            background: #111;
+            padding: 15px 10px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            border-top: 2px solid #333;
+        }
+
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 55px);
+            grid-template-rows: repeat(2, 55px);
+            gap: 8px;
+        }
+        .btn {
+            background: #333;
+            border: none;
+            color: white;
+            border-radius: 12px;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 0 #000;
+        }
+        .btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #000;
+            background: #555;
+        }
+        .btn-rotate { grid-column: 2; background: #444; }
+        .btn-left { grid-column: 1; grid-row: 2; }
+        .btn-down { grid-column: 2; grid-row: 2; }
+        .btn-right { grid-column: 3; grid-row: 2; }
+
+        .action-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        .btn-hard {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: #d32f2f;
+            font-size: 30px;
+            box-shadow: 0 6px 0 #7f0000;
+        }
+        .btn-hard:active {
+            transform: translateY(3px);
+            box-shadow: 0 3px 0 #7f0000;
+        }
+        .action-label { font-size: 10px; color: #888; font-weight: bold; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="header">
+    <div class="info-box">
+        <span class="label">Skor</span>
+        <span id="score" class="value">0</span>
+    </div>
+    <div id="next-container">
+        <canvas id="next" width="40" height="40"></canvas>
+    </div>
+    <div class="info-box">
+        <span class="label">Level</span>
+        <span id="level" class="value" style="color: #2196f3;">1</span>
+    </div>
+</div>
+
+<div id="game-area">
+    <canvas id="tetris"></canvas>
+    <div id="overlay">
+        <h2 id="overlay-title">TETRIS</h2>
+        <p id="overlay-msg" style="color: #888;">SIAP MAIN?</p>
+        <button id="start-btn">MULAI</button>
+    </div>
+</div>
+
+<div id="controls">
+    <div class="dpad">
+        <button class="btn btn-rotate" id="ctrl-up">↻</button>
+        <button class="btn btn-left" id="ctrl-left">←</button>
+        <button class="btn btn-down" id="ctrl-down">↓</button>
+        <button class="btn btn-right" id="ctrl-right">→</button>
+    </div>
+    
+    <div class="action-area">
+        <button class="btn btn-hard" id="ctrl-hard">⤓</button>
+        <span class="action-label">HARD DROP</span>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('tetris');
+    const context = canvas.getContext('2d');
+    const nextCanvas = document.getElementById('next');
+    const nextContext = nextCanvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const levelEl = document.getElementById('level');
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('start-btn');
+
+    const COLS = 12;
+    const ROWS = 20;
+
+    function resize() {
+        const areaH = document.getElementById('game-area').clientHeight;
+        const areaW = document.getElementById('game-area').clientWidth;
+        
+        // Sesuaikan tinggi maksimal agar tidak menabrak dpad
+        const h = areaH - 10;
+        const w = h * (COLS / ROWS);
+        
+        canvas.width = w;
+        canvas.height = h;
+        context.setTransform(1,0,0,1,0,0);
+        context.scale(w / COLS, h / ROWS);
+
+        nextCanvas.width = 40;
+        nextCanvas.height = 40;
+        nextContext.setTransform(1,0,0,1,0,0);
+        nextContext.scale(10, 10);
+        draw();
+    }
+
+    const colors = [null, '#00f0f0', '#f0a000', '#0000f0', '#f0f000', '#f00000', '#00f000', '#a000f0'];
+    const pieces = 'ILJOTSZ';
+
+    function createPiece(type) {
+        if (type === 'I') return [[0,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0]];
+        if (type === 'L') return [[0,2,0],[0,2,0],[0,2,2]];
+        if (type === 'J') return [[0,3,0],[0,3,0],[3,3,0]];
+        if (type === 'O') return [[4,4],[4,4]];
+        if (type === 'Z') return [[5,5,0],[0,5,5],[0,0,0]];
+        if (type === 'S') return [[0,6,6],[6,6,0],[0,0,0]];
+        if (type === 'T') return [[0,7,0],[7,7,7],[0,0,0]];
+    }
+
+    function createArena(w, h) {
+        const matrix = [];
+        while (h--) matrix.push(new Array(w).fill(0));
+        return matrix;
+    }
+
+    function drawMatrix(matrix, offset, ctx = context, isGhost = false) {
+        matrix.forEach((row, y) => {
+            row.forEach((val, x) => {
+                if (val !== 0) {
+                    if (isGhost) {
+                        ctx.fillStyle = 'rgba(255,255,255,0.1)';
+                        ctx.fillRect(x + offset.x, y + offset.y, 1, 1);
+                    } else {
+                        ctx.fillStyle = colors[val];
+                        ctx.fillRect(x + offset.x, y + offset.y, 1, 1);
+                        ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                        ctx.fillRect(x + offset.x, y + offset.y, 1, 0.1);
+                        ctx.fillRect(x + offset.x, y + offset.y, 0.1, 1);
+                    }
+                }
+            });
+        });
+    }
+
+    function collide(arena, player) {
+        const [m, o] = [player.matrix, player.pos];
+        for (let y = 0; y < m.length; ++y) {
+            for (let x = 0; x < m[y].length; ++x) {
+                if (m[y][x] !== 0 && (arena[y + o.y] && arena[y + o.y][x + o.x]) !== 0) return true;
+            }
+        }
+        return false;
+    }
+
+    function merge(arena, player) {
+        player.matrix.forEach((row, y) => {
+            row.forEach((val, x) => {
+                if (val !== 0) arena[y + player.pos.y][x + player.pos.x] = val;
+            });
+        });
+    }
+
+    function rotate(matrix, dir) {
+        for (let y = 0; y < matrix.length; ++y) {
+            for (let x = 0; x < y; ++x) [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]];
+        }
+        if (dir > 0) matrix.forEach(row => row.reverse()); else matrix.reverse();
+    }
+
+    function arenaSweep() {
+        let count = 1;
+        outer: for (let y = arena.length - 1; y > 0; --y) {
+            for (let x = 0; x < arena[y].length; ++x) if (arena[y][x] === 0) continue outer;
+            const row = arena.splice(y, 1)[0].fill(0);
+            arena.unshift(row);
+            ++y;
+            player.score += count * 10;
+            count *= 2;
+        }
+        scoreEl.innerText = player.score;
+        const lv = Math.floor(player.score / 200) + 1;
+        levelEl.innerText = lv;
+        dropInterval = Math.max(100, 1000 - (lv - 1) * 100);
+    }
+
+    function playerReset() {
+        player.matrix = player.next || createPiece(pieces[pieces.length * Math.random() | 0]);
+        player.next = createPiece(pieces[pieces.length * Math.random() | 0]);
+        player.pos.y = 0;
+        player.pos.x = (arena[0].length / 2 | 0) - (player.matrix[0].length / 2 | 0);
+        if (collide(arena, player)) {
+            paused = true;
+            document.getElementById('overlay-title').innerText = "GAME OVER";
+            document.getElementById('overlay-msg').innerText = "SKOR ANDA: " + player.score;
+            startBtn.innerText = "COBA LAGI";
+            overlay.classList.remove('hidden');
+        }
+        drawNext();
+    }
+
+    function playerDrop() {
+        player.pos.y++;
+        if (collide(arena, player)) {
+            player.pos.y--;
+            merge(arena, player);
+            playerReset();
+            arenaSweep();
+        }
+        dropCounter = 0;
+    }
+
+    function playerMove(dir) {
+        player.pos.x += dir;
+        if (collide(arena, player)) player.pos.x -= dir;
+    }
+
+    function playerRotate(dir) {
+        const pos = player.pos.x;
+        let offset = 1;
+        rotate(player.matrix, dir);
+        while (collide(arena, player)) {
+            player.pos.x += offset;
+            offset = -(offset + (offset > 0 ? 1 : -1));
+            if (offset > player.matrix[0].length) {
+                rotate(player.matrix, -dir);
+                player.pos.x = pos;
+                return;
+            }
+        }
+    }
+
+    function hardDrop() {
+        if (paused) return;
+        while (!collide(arena, {pos: {x: player.pos.x, y: player.pos.y + 1}, matrix: player.matrix})) {
+            player.pos.y++;
+        }
+        merge(arena, player);
+        playerReset();
+        arenaSweep();
+        draw();
+    }
+
+    function draw() {
+        context.fillStyle = '#000';
+        context.fillRect(0, 0, COLS, ROWS);
+        context.strokeStyle = '#222';
+        context.lineWidth = 0.05;
+        for(let i=0; i<=COLS; i++) { context.beginPath(); context.moveTo(i,0); context.lineTo(i,ROWS); context.stroke(); }
+        for(let i=0; i<=ROWS; i++) { context.beginPath(); context.moveTo(0,i); context.lineTo(COLS,i); context.stroke(); }
+
+        drawMatrix(arena, {x: 0, y: 0});
+        if (player.matrix && !paused) {
+            let gy = player.pos.y;
+            while (!collide(arena, {pos: {x: player.pos.x, y: gy + 1}, matrix: player.matrix})) gy++;
+            drawMatrix(player.matrix, {x: player.pos.x, y: gy}, context, true);
+            drawMatrix(player.matrix, player.pos);
+        }
+    }
+
+    function drawNext() {
+        nextContext.fillStyle = '#222';
+        nextContext.fillRect(0, 0, 4, 4);
+        const m = player.next;
+        const ox = (4 - m[0].length) / 2;
+        const oy = (4 - m.length) / 2;
+        drawMatrix(m, {x: ox, y: oy}, nextContext);
+    }
+
+    let dropCounter = 0;
+    let dropInterval = 1000;
+    let lastTime = 0;
+    let paused = true;
+    let fastDrop = false;
+    let arena = createArena(COLS, ROWS);
+    let player = { pos: {x:0,y:0}, matrix: null, next: null, score: 0 };
+
+    function update(time = 0) {
+        if (paused) return;
+        const dt = time - lastTime;
+        lastTime = time;
+        dropCounter += dt;
+        const interval = fastDrop ? 40 : dropInterval;
+        if (dropCounter > interval) playerDrop();
+        draw();
+        requestAnimationFrame(update);
+    }
+
+    function bind(id, action, stopAction = null) {
+        const el = document.getElementById(id);
+        const start = (e) => {
+            e.preventDefault();
+            if(!paused) action();
+            draw();
+        };
+        el.addEventListener('touchstart', start, {passive: false});
+        if(stopAction) {
+            el.addEventListener('touchend', (e) => { e.preventDefault(); stopAction(); });
+        }
+    }
+
+    bind('ctrl-left', () => playerMove(-1));
+    bind('ctrl-right', () => playerMove(1));
+    bind('ctrl-up', () => playerRotate(1));
+    bind('ctrl-down', () => { fastDrop = true; }, () => { fastDrop = false; });
+    bind('ctrl-hard', () => hardDrop());
+
+    startBtn.addEventListener('click', (e) => {
+        if(startBtn.innerText === "COBA LAGI") {
+            location.reload();
+            return;
+        }
+        overlay.classList.add('hidden');
+        paused = false;
+        if(!player.matrix) playerReset();
+        lastTime = performance.now();
+        requestAnimationFrame(update);
+    });
+
+    window.addEventListener('resize', resize);
+    window.onload = resize;
+</script>
+</body>
+</html>
+
